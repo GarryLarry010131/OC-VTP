@@ -771,7 +771,20 @@ class OC_LLaVA(nn.Module):
         self.state["handle_alternate_tokens"] = self.last_layer.register_forward_hook(
             self.hook_al)
 
-        return self.llava.generate(*args, **kwargs)
+        try:
+            return self.llava.generate(*args, **kwargs)
+        finally:
+            # A hook only removes itself after it has done its work. It stays registered when the
+            # vision tower is not run (a text-only sample) or when no padding is needed. Left in
+            # place, the hooks pile up, and a leftover `hook_al` prunes the next image twice.
+            self._remove_hooks()
+
+    def _remove_hooks(self):
+        for key in ("handle_get_features", "handle_get_attnScores", "handle_alternate_tokens"):
+            handle = self.state.get(key)
+            if handle is not None:
+                handle.remove()
+                self.state[key] = None
 
     def tie_weights(self, *args, **kwargs):
         if hasattr(self.llava, "tie_weights"):

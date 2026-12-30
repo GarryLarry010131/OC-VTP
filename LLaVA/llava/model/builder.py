@@ -246,6 +246,10 @@ def load_pretrained_model(model_path, model_base, model_name, load_8bit=False, l
             state = state.get("state_dict", state)
             missing, unexpected = ocl.load_state_dict(state, strict=False)
             print(f"[OCL] loaded ckpt: {ocl_ckpt} (missing={len(missing)}, unexpected={len(unexpected)})")
+        else:
+            # print, not warnings.warn: lmms-eval silences all warnings.
+            print("[OCL] warn: OCL_CKPT is not set, so the OC-Pruner keeps its random initial weights "
+                  "and the selected tokens are meaningless. Set OCL_CKPT to a trained checkpoint.")
 
         # LLaVA -> OC_LLaVA
         wrapped = OC_LLaVA(
