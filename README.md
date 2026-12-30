@@ -13,14 +13,24 @@ We are **the first** to realize guaranteed vision token pruning (VTP)  that can 
 
 ## Installation
 
-1. Install the [LLaVA](https://github.com/haotian-liu/LLaVA) environment, or using [`setup_llava.sh`](./setup_llava.sh) to build LLaVA environment.
-2. Run followings to get project codes:
+1. Run followings to get project codes:
 
 ```
 git clone https://github.com/GarryLarry010131/OC-VTP
+cd OC-VTP
 ```
 
-3. Use [`requirements.txt`](./requirements.txt) to build an environment.
+2. Use [`setup_llava.sh`](./setup_llava.sh) to build the environment (Python 3.11). It installs the modified `LLaVA` and `lmms-eval` of this repository in editable mode. Do not install the upstream [LLaVA](https://github.com/haotian-liu/LLaVA) or LMMs-Eval packages instead, because they do not contain the pruning hooks.
+
+```
+source setup_llava.sh
+```
+
+3. Use [`requirements.txt`](./requirements.txt) to install the remaining packages:
+
+```
+pip install -r requirements.txt
+```
 
 ## Training
 

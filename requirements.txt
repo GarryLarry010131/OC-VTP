@@ -1,3 +1,9 @@
+# Python 3.11.
+# `llava` and `lmms_eval` are not listed here on purpose: OC-VTP needs the modified copies in
+# ./LLaVA and ./lmms-eval, which setup_llava.sh installs in editable mode. Installing the
+# upstream packages instead would silently drop the pruning hooks.
+# The +cu121 builds of torch / torchvision / torchaudio come from the PyTorch index:
+--extra-index-url https://download.pytorch.org/whl/cu121
 absl-py==2.3.1
 accelerate==0.29.3
 aiofiles==23.2.1
@@ -65,9 +71,7 @@ latex2mathml==3.78.1
 latex2sympy2==1.9.1
 lightning-bolts==0.7.0
 lightning-utilities==0.15.2
--e git+https://github.com/haotian-liu/LLaVA.git@c121f0432da27facab705978f83c4ada465e46fd#egg=llava
 lmdb==1.7.3
--e git+https://github.com/EvolvingLMMs-Lab/lmms-eval@bbd344ee52179e48efd4a0e28a6d14490d7e4dbe#egg=lmms_eval
 loguru==0.7.3
 lxml==6.0.2
 Markdown==3.9
