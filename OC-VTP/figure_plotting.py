@@ -40,7 +40,7 @@ from model import (
     DINOSAUR,
     build_ocl_model,
 )
-from utils import set_seed, AlphaWeightedMSELoss, interpolat_argmax_attent, draw_segmentation_np
+from utils import set_seed, interpolat_argmax_attent, draw_segmentation_np
 from llava.model.builder import load_pretrained_model
 from llava.mm_utils import get_model_name_from_path, process_images, tokenizer_image_token
 
@@ -289,8 +289,16 @@ def main():
         state["handle_get_attnScores"] = target_layer[-2].register_forward_hook(hook_att)
 
         # Vision Tower activate to get features
-        with torch.inference_mode():
-            _ = model.encode_images(image_tensor)
+        try:
+            with torch.inference_mode():
+                _ = model.encode_images(image_tensor)
+        finally:
+            # A hook only removes itself after it has done its work, so remove whatever is left.
+            # Otherwise the hooks pile up on the vision tower from one image to the next.
+            for key in ("handle_get_features", "handle_get_attnScores"):
+                if state[key] is not None:
+                    state[key].remove()
+                    state[key] = None
 
         retained_indices = state["compressed_ids"][1:]
         kept_idx_wo_cls = torch.tensor([i - 1 for i in retained_indices],

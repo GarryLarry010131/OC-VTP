@@ -414,7 +414,8 @@ def main():
     # ------------- OCL Trainer -------------
     # Encoder
     parser.add_argument("--enc_in_dim", type=int, default=1024, help="`OCL encoder`, input dimension.")
-    parser.add_argument("--enc_dims", type=list, default=[1024 * 2, 512], help="`OCL encoder`, hidden and out layers.")
+    parser.add_argument("--enc_dims", type=int, nargs="+", default=[1024 * 2, 512],
+                        help="`OCL encoder`, hidden and out layers, e.g. `--enc_dims 2048 512`.")
     parser.add_argument("--enc_ln", type=str, default="pre", choices=["pre", "post"],
                         help="`OCL encoder`, position of the layer norm, can be only `pre` or `post`.")
     parser.add_argument("--enc_dropout", type=float, default=0.0, help="`OCL encoder`, dropout probability.")
@@ -434,7 +435,7 @@ def main():
     parser.add_argument("--agg_trunc_bp", type=str, default="bi-level",
                         help="`OCL slot attention`, if the gradient back-propagate to the variance `sigma` at the last attention loop.")
     # Decoder
-    parser.add_argument("--pos_resolut", type=list, default=[24 * 24],
+    parser.add_argument("--pos_resolut", type=int, nargs="+", default=[24 * 24],
                         help="`OCL positional embedding`, the number of tokens to be embedded.")
     parser.add_argument("--pos_embed_dim", type=int, default=1024,
                         help="`OCL embedding dimension`, embedding dimension.")
@@ -462,9 +463,9 @@ def main():
                         help="`OCL decoder transformer layer`, dropout probability.")
     parser.add_argument("--transformer_activation", type=str, default="gelu",
                         help="`OCL decoder transformer layer`, the activation function.")
-    parser.add_argument("--transformer_batch_first", action="store_true",
+    parser.add_argument("--transformer_batch_first", action=argparse.BooleanOptionalAction, default=True,
                         help="`OCL decoder transformer layer`, batch first.")
-    parser.add_argument("--transformer_norm_first", action="store_true",
+    parser.add_argument("--transformer_norm_first", action=argparse.BooleanOptionalAction, default=True,
                         help="`OCL decoder transformer layer`, normalization first.")
     parser.add_argument("--transformer_bias", action="store_true",
                         help="`OCL decoder transformer layer`, bias parameter.")
@@ -488,13 +489,17 @@ def main():
     # LLaVA predict generator
     parser.add_argument("--model_path", type=str, default=r"liuhaotian/llava-v1.5-7b", help="LLaVA model path.")
     parser.add_argument("--model_base", type=str, default=None, help="LLaVA model base.")
-    parser.add_argument("--image_folder", type=str, required=True, help="Image base folder.")
+    parser.add_argument("--image_folder", type=str, default=None,
+                        help="Image base folder. Not used by this script (training reads LMDB features only).")
     parser.add_argument("--process_layer_idx", type=int, default=8,
                         help="From which layer the object features will be processed.")
     parser.add_argument("--target_num", type=int, default=64, help="Target number of tokens.")
     parser.add_argument("--top_k", type=int, default=1,
                         help="The number of top k tokens will be saved as compressed tokens (cls tokens counted).")
-    parser.add_argument("--has_cls", action="store_true", help="If the VLM output has any cls tokens.")
+    parser.add_argument("--has_cls", action=argparse.BooleanOptionalAction, default=True,
+                        help="If the dumped features start with a cls token (true for the features written by "
+                             "get_training_only_data.py). The cls token is removed before training the pruner; "
+                             "pass --no-has_cls only if the features have no cls token.")
     parser.add_argument("--pad_mode", type=str, default="att_score", choices=["att_score", "random"],
                         help="Choose how the tokens will be padded to target num, if there are not enough tokens selected by OCL (Output same indices exist).")
     parser.add_argument("--att_selection_mode", type=str, default="meanq", choices=["meanq", "cls"],
@@ -545,6 +550,24 @@ def main():
         agg_trunc_bp=args.agg_trunc_bp,
         pos_resolut=args.pos_resolut,
         pos_embed_dim=args.pos_embed_dim,
+        proj1_in_dim=args.proj1_in_dim,
+        proj1_out_dim=args.proj1_out_dim,
+        proj1_norm_dim=args.proj1_norm_dim,
+        proj1_bias=args.proj1_bias,
+        proj2_in_dim=args.proj2_in_dim,
+        proj2_out_dim=args.proj2_out_dim,
+        proj2_norm_dim=args.proj2_norm_dim,
+        proj2_bias=args.proj2_bias,
+        transformer_d_model=args.transformer_d_model,
+        transformer_nhead=args.transformer_nhead,
+        transformer_feedforward=args.transformer_feedforward,
+        transformer_dropout=args.transformer_dropout,
+        transformer_activation=args.transformer_activation,
+        transformer_batch_first=args.transformer_batch_first,
+        transformer_norm_first=args.transformer_norm_first,
+        transformer_bias=args.transformer_bias,
+        backbone_nlayer=args.backbone_nlayer,
+        dec_dim=args.dec_dim,
 
         lr=args.lr,
         device=device,
@@ -589,7 +612,7 @@ def main():
                 val_bar = tqdm(val_loader, desc=f"[val] epoch={epoch}", unit="data")
                 for i, data in enumerate(val_bar):
                     val_dict = trainer.validate(
-                        input_features,
+                        data.to(device),
                         has_cls=args.has_cls
                     )
                     accu_val_loss += val_dict['loss']
@@ -606,8 +629,9 @@ def main():
                     patience_counter = 0
                     trainer.save_model(os.path.join(output_folder, f"best_metric_weights.pth"))
                     print(f"Model saved!")
+                else:
+                    patience_counter += 1
 
-                patience_counter += 1
                 if patience_counter >= args.patience:
                     trainer.save_model(os.path.join(output_folder, f"last_epoch_weights.pth"))
                     print(f"[info] last epoch model saved!")

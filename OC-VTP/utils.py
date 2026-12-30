@@ -5,6 +5,7 @@ import random
 import colorsys
 import numpy as np
 import torch
+import torch.nn as nn
 import torch.nn.functional as F
 import torchvision
 
@@ -59,7 +60,7 @@ class AreaWeightedMSELoss(nn.Module):
         target: [B, T, C]
         alpha:  [B, S, T]  slot attention map (soft masks)
         """
-        assert pred.shape == target.shape, f"pred {pred.shape} does not match target {pred.shape}"
+        assert pred.shape == target.shape, f"pred {pred.shape} does not match target {target.shape}"
         B, T, C = pred.shape  # [Batch, tokens, channels]
         assert alpha.shape[0] == B and alpha.shape[2] == T, f"alpha {alpha.shape} does not match pred/target {pred.shape}"
         S = alpha.shape[1]
